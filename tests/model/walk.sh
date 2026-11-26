@@ -6,10 +6,13 @@
 #   TOPAZ_TEST_SESSION=topaz-niri bash tests/model/walk.sh actions trace 30 45
 #   tests/model/session.py judge trace
 #
-# The actions are a person's (wait N, key, lock, unlock, inhibit on|off).
-# The trace has one JSON object a line: each act as an event when it was
-# done, and once a second what the guest's own witnesses say (logind's
-# LockedHint, the kernel's connector state). The idle stages run at
+# The actions are a person's (wait N, key, lock, unlock, inhibit on|off,
+# open|close|focus NAME for a window). The trace has one JSON object a
+# line: each act as an event when it was done, and about once a second
+# what the guest's own witnesses say (tests/model/guest.py). Windows are
+# opened, chosen and closed through the compositor's IPC with a key
+# pressed first, as a person's hand would be on the keyboard; the path
+# from a key binding to the compositor is not walked. The idle stages run at
 # LOCK and BLANK seconds through the test user's session.conf, removed
 # again at the end.
 set -uo pipefail
@@ -35,26 +38,15 @@ event() {
     echo "+$(($(date +%s) - start)) s  $1"
 }
 
-# One line from the guest: LockedHint (yes/no), then lit or dark by the
-# kernel's account of the connectors.
-witness() {
-    tssh "loginctl show-session $sid -p LockedHint --value
-          for c in /sys/class/drm/card*-*; do
-              [ \"\$(cat \$c/status)\" = connected ] && [ \"\$(cat \$c/enabled)\" = enabled ] &&
-                  [ \"\$(cat \$c/dpms)\" = On ] && echo lit && exit 0
-          done; echo dark" | tr '\n' ' '
-}
+guest=/tmp/topaz-model-guest.py
+tssh "cat > $guest" < "$TESTS_DIR/model/guest.py" || exit 1
+tssh "cat > /tmp/topaz-model-window.py" < "$TESTS_DIR/model/window.py" || exit 1
 observe() {
-    local seen locked lit
+    local seen
     while :; do
-        seen=$(witness) || seen=""
-        read -r locked lit <<< "$seen"
-        if [[ "$locked" =~ ^(yes|no)$ && "$lit" =~ ^(lit|dark)$ ]]; then
-            [ "$locked" = yes ] && locked=true || locked=false
-            [ "$lit" = lit ] && lit=true || lit=false
-            printf '{"t": %s, "see": {"locked": %s, "lit": %s}}\n' "$(now)" "$locked" "$lit" >> "$trace"
-        fi
-        sleep 0.7
+        seen=$(tssh "python3 -I $guest see $sid") || seen=""
+        [[ "$seen" == "{"*"}" ]] && printf '{"t": %s, "see": %s}\n' "$(now)" "$seen" >> "$trace"
+        sleep 0.5
     done
 }
 
@@ -75,13 +67,17 @@ tssh "mkdir -p $(dirname $knobs) && printf 'TOPAZ_IDLE_LOCK=%s\\nTOPAZ_IDLE_WARN
 sleep 1
 press_key shift
 start=$(date +%s)
-printf '{"t": %s, "knobs": {"LOCK": %s, "BLANK": %s, "SUSPEND": 0}}\n' "$(now)" "$lock" "$blank" > "$trace"
+printf '{"t": %s, "knobs": {"LOCK": %s, "WARN": %s, "BLANK": %s, "SUSPEND": 0}}\n' \
+    "$(now)" "$lock" "$warn" "$blank" > "$trace"
 observe &
 observer=$!
 
 # The actions come in on their own descriptor: ssh would read them from
 # standard input otherwise.
 while read -r act arg <&3; do
+    # A person does one thing at a time: a second between acts, as the
+    # walk was planned.
+    [ "$act" = wait ] || sleep 1
     case "$act" in
     wait)
         sleep "$arg"
@@ -105,6 +101,20 @@ while read -r act arg <&3; do
         press_enter
         event auth
         ;;
+    open)
+        press_key shift
+        event input
+        event "open $arg"
+        tssh "systemd-run --user --quiet --collect --unit topaz-model-walk-$arg python3 -I /tmp/topaz-model-window.py $arg"
+        sleep 1
+        ;;
+    close | focus)
+        press_key shift
+        event input
+        event "$act $arg"
+        tssh "python3 -I $guest $act $arg"
+        sleep 1
+        ;;
     inhibit)
         if [ "$arg" = on ]; then
             tssh "systemd-run --user --quiet --unit $holder python3 /tmp/$holder.py"
@@ -118,10 +128,12 @@ while read -r act arg <&3; do
     esac
 done 3< "$actions"
 
-# Leave the guest as found: no holder, unlocked, the shipped idle stages.
+# Leave the guest as found: no holder, no windows, unlocked, the shipped
+# idle stages.
 sleep 15
 kill "$observer"
-tssh "systemctl --user stop $holder.service 2>/dev/null; rm -f $knobs /tmp/$holder.py; systemctl --user restart topaz-idle.service"
+tssh "systemctl --user stop $holder.service 'topaz-model-walk-w*.service' 2>/dev/null
+      rm -f $knobs /tmp/$holder.py $guest /tmp/topaz-model-window.py; systemctl --user restart topaz-idle.service"
 if [ "$(tssh loginctl show-session "$sid" -p LockedHint --value)" = yes ]; then
     press_key shift
     sleep 2
