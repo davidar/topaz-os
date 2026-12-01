@@ -42,7 +42,8 @@ the guest and asserts the matching shell. Pass the same variable to every
 later `run.sh` invocation, or the harness rebuilds the image for the
 default session and the disk no longer matches it. CI's Verify job boots
 the niri (topaz) session and runs every suite in that one guest
-(`run.sh all boot-verify lock-unlock idle-fade locked-idle relogin-cycle`); the
+(`run.sh all boot-verify lock-unlock idle-fade locked-idle relogin-cycle sleep`);
+the
 COSMIC-on-niri default is exercised only by hand.
 
 Pieces:
@@ -80,6 +81,12 @@ Pieces:
   coming up with the remembered user, and a real greeter login of the
   session under test (identity variables, display import, shell units,
   no failed units or coredumps, the greeter's cache rewritten).
+- `suites/sleep.sh` — niri (topaz) only: the guest really sleeps, twice.
+  With a program asking for the screen behind the lock, a closed lid
+  (`model/lid.py` gives the guest one) suspends it whatever blocks sleep;
+  with the program gone, the idle stage's unit does. The guest sleeps to
+  idle and its power button wakes it. Run it last: the guest's display is
+  not to be relied on after a resume.
 
 - `model/` — the session as its user understands it, written down so a
   run can be judged against it. `session.py` holds the expectations (what
