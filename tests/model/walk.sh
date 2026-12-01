@@ -50,17 +50,7 @@ observe() {
     done
 }
 
-tssh "cat > /tmp/$holder.py" << 'EOF'
-import time
-from gi.repository import Gio, GLib
-bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-bus.call_sync("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
-              "org.freedesktop.ScreenSaver", "Inhibit",
-              GLib.Variant("(ss)", ("model-walk", "something is being watched")),
-              None, Gio.DBusCallFlags.NONE, 2000, None)
-while True:
-    time.sleep(3600)
-EOF
+tssh "cat > /tmp/$holder.py" < "$TESTS_DIR/model/hold.py" || exit 1
 
 tssh "mkdir -p $(dirname $knobs) && printf 'TOPAZ_IDLE_LOCK=%s\\nTOPAZ_IDLE_WARN=%s\\nTOPAZ_IDLE_BLANK=%s\\nTOPAZ_IDLE_SUSPEND=0\\n' $lock $warn $blank > $knobs &&
       systemctl --user restart topaz-idle.service" || exit 1

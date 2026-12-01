@@ -38,7 +38,7 @@ COPY build_files/install-builder.sh build_files/locked-install.lib.sh build_file
 # the stage records the rustc it installed for `topaz check`.
 FROM registry.fedoraproject.org/fedora:45@sha256:f236063d5a7a15e76ff034f2be5fa6f7a8922fcb655093ad972a1f196b14a007 AS niri-build
 ARG NIRI_REPO=https://github.com/davidar/niri.git
-ARG NIRI_REF=bc9985a31b4527132226249dcda664aa1c713101
+ARG NIRI_REF=fd6ac3efa58c81a491e9e3d3142d9bf2dd627d2b
 RUN --mount=type=bind,from=ctx-niri-build,source=/,target=/ctx \
     /ctx/install-builder.sh /ctx/niri-build.lock
 RUN git init -q /src && \

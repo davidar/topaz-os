@@ -108,12 +108,13 @@ jobs:
         # The niri (topaz) session, the one machines run,
         # and every suite in one booted guest: the post-boot state, a
         # lock and unlock, the fade before the idle lock with its knob
-        # file, then a logout and login. relogin-cycle goes last because
+        # file, a locked screen going dark whatever asks for it to stay
+        # on, then a logout and login. relogin-cycle goes last because
         # it churns the session the others measure. sudo resets the
         # environment, so the session choice rides on env.
         run: >
           sudo env TOPAZ_TEST_SESSION=topaz-niri
-          bash tests/run.sh all boot-verify lock-unlock idle-fade relogin-cycle
+          bash tests/run.sh all boot-verify lock-unlock idle-fade locked-idle relogin-cycle
 
       - name: Kernel denials (debug)
         if: failure()

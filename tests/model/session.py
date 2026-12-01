@@ -151,9 +151,12 @@ class Outputs(Concept):
 
 class Sleep(Concept):
     """Asleep when asked, or when left alone for SUSPEND seconds with
-    nothing watched and nothing audible. Awake again only when asked."""
+    nothing held and nothing audible. A program that holds the screen may
+    be a call or a film's sound, which goes on behind the lock and on a
+    dark screen: nobody is watching, but the machine stays awake until it
+    is done. Awake again only when asked."""
     var = "asleep"
-    reads = ("active", "locked", "lit", "inhibit", "playing", "SUSPEND")
+    reads = ("active", "inhibit", "playing", "SUSPEND")
     start = False
 
     def on(self, s, event, t):
@@ -163,8 +166,7 @@ class Sleep(Concept):
             return False, "asked to wake"
 
     def at(self, s):
-        watched = s.inhibit and not s.locked and s.lit
-        if not s.asleep and not watched and not s.playing and s.SUSPEND > 0:
+        if not s.asleep and not s.inhibit and not s.playing and s.SUSPEND > 0:
             return s.active + s.SUSPEND, True, f"left alone for {s.SUSPEND} s"
 
 
@@ -414,7 +416,7 @@ def promises(m, event, seen_log):
             yield "a locked session goes dark within BLANK of being left alone"
         if s["LOCK"] > 0 and not s["inhibit"] and not left_alone(m, s["LOCK"]).s["locked"]:
             yield "a session left alone for LOCK is locked, unless something is being watched"
-        quiet = not s["playing"] and not (s["inhibit"] and not s["locked"])
+        quiet = not s["playing"] and not s["inhibit"]
         if s["SUSPEND"] > 0 and quiet and not left_alone(m, s["SUSPEND"]).s["asleep"]:
             yield "a quiet session left alone for SUSPEND is asleep"
     focus, windows = s["focus"], s["windows"]

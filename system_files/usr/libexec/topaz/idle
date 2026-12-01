@@ -6,8 +6,23 @@
 # /usr/share/topaz-os/session.conf lists the knobs and defaults) rather
 # than a copied ExecStart in a drop-in. 0 switches a stage off. With
 # --print the assembled command line is printed one word per line
-# instead of run — the build-time check reads it.
+# instead of run — the build-time check reads it. With --suspend it is
+# topaz-idle-suspend.service's ExecStart instead, the last stage's work.
 set -eu
+
+if [ "${1:-}" = --suspend ]; then
+    # Ask for the suspend until logind takes it. A block on sleep
+    # refuses it (--check-inhibitors=yes: off a terminal systemctl would
+    # not look); the reason is said once, not every half minute.
+    said=
+    until why=$(systemctl suspend --check-inhibitors=yes 2>&1); do
+        why=${why%%$'\n'*}
+        [ "$why" = "$said" ] || echo "topaz-idle: not suspending yet: $why" >&2
+        said=$why
+        sleep 30
+    done
+    exit 0
+fi
 
 # knob <name> <default>: the knob's value, a whole number of seconds; a
 # malformed value is reported to the journal and the default used, so a
@@ -54,7 +69,10 @@ if ((blank > 0)); then
     args+=(timeout "$blank" 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors')
 fi
 if ((suspend > 0)); then
-    args+=(timeout "$suspend" 'systemctl suspend')
+    # The suspend waits for whatever blocks sleep (the unit says why),
+    # and any input calls it off.
+    args+=(timeout "$suspend" 'systemctl --user start --no-block topaz-idle-suspend.service'
+        resume 'systemctl --user stop --no-block topaz-idle-suspend.service')
 fi
 
 if [ "${1:-}" = --print ]; then
