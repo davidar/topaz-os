@@ -32,7 +32,9 @@ wait_session_painted || exit 1
 set_test_password || exit 1
 sid=$(seat0_session)
 
-now() { date +%s.%3N; }
+# The shell's own clock: one `date` in the field prints %3N without its
+# leading zeros (.007 as .700), which put a trace out of order.
+now() { echo "${EPOCHREALTIME/,/.}"; }
 event() {
     printf '{"t": %s, "event": "%s"}\n' "$(now)" "$1" >> "$trace"
     echo "+$(($(date +%s) - start)) s  $1"
