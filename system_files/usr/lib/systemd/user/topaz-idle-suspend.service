@@ -1,0 +1,16 @@
+[Unit]
+Description=Suspend the idle niri (topaz) session once nothing holds off sleep
+# The last idle stage: topaz-idle.service's swayidle starts this after
+# TOPAZ_IDLE_SUSPEND seconds without input and stops it at the next
+# input. It asks logind for the suspend and, while something blocks
+# sleep, asks again every half minute. That is how a call or a film's
+# sound behind the lock screen keeps the machine awake: niri does not
+# let a program behind the lock hold the screen on, and says what such a
+# program asked for to logind instead, as a block on sleep
+# (`systemd-inhibit --list` shows it). The suspend follows when the
+# program is done.
+PartOf=topaz-idle.service
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/topaz/idle --suspend

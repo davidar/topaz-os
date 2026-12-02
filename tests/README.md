@@ -42,7 +42,8 @@ the guest and asserts the matching shell. Pass the same variable to every
 later `run.sh` invocation, or the harness rebuilds the image for the
 default session and the disk no longer matches it. CI's Verify job boots
 the niri (topaz) session and runs every suite in that one guest
-(`run.sh all boot-verify lock-unlock idle-fade relogin-cycle`); the
+(`run.sh all boot-verify lock-unlock idle-fade locked-idle relogin-cycle sleep`);
+the
 COSMIC-on-niri default is exercised only by hand.
 
 Pieces:
@@ -71,13 +72,32 @@ Pieces:
   swayidle picked them up, measures the screen darkening mid-fade
   (`png_mean.py`), cancels one fade with a keypress and lets the next end
   in the lock, then clears it with the password and removes the file.
+- `suites/locked-idle.sh` — niri (topaz) only: a program asks for the
+  screen to be kept on, before the lock and again behind it once the
+  screen has blanked; the locked screen must go dark on schedule and stay
+  dark. The walk and its verdict are the model's (`model/`, below).
 - `suites/relogin-cycle.sh` — logs out through niri and back in at
   tuigreet: the session teardown, the greeter
   coming up with the remembered user, and a real greeter login of the
   session under test (identity variables, display import, shell units,
   no failed units or coredumps, the greeter's cache rewritten).
+- `suites/sleep.sh` — niri (topaz) only: the guest really sleeps, twice.
+  With a program asking for the screen behind the lock, a closed lid
+  (`model/lid.py` gives the guest one) suspends it whatever blocks sleep;
+  with the program gone, the idle stage's unit does. The guest sleeps to
+  idle and its power button wakes it. Run it last: the guest's display is
+  not to be relied on after a resume.
 
-The two console suites type into the guest over QMP and set a password
+- `model/` — the session as its user understands it, written down so a
+  run can be judged against it. `session.py` holds the expectations (what
+  is locked, lit, asleep, which windows are open and which has the
+  keyboard) and judges a trace of what was done and seen; `walk.sh`
+  drives a running guest through a list of a person's actions and records
+  that trace from the guest's own witnesses (`guest.py`); `surface.py`
+  counts how much of what a user sees and does the model covers.
+  `session.py` with no arguments lists its commands.
+
+The console suites type into the guest over QMP and set a password
 for `tester` at their start (the disk ships it without one); input is
 letters and digits only. Run them against a running guest, or have the
 harness boot one:
