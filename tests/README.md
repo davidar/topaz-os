@@ -85,8 +85,9 @@ Pieces:
   With a program asking for the screen behind the lock, a closed lid
   (`model/lid.py` gives the guest one) suspends it whatever blocks sleep;
   with the program gone, the idle stage's unit does. The guest sleeps to
-  idle and its power button wakes it. Run it last: the guest's display is
-  not to be relied on after a resume.
+  idle and its power button wakes it. The guest is reset between the two
+  and the suite runs last: its display does not survive a resume, and a
+  second suspend in the same boot hangs.
 
 - `model/` — the session as its user understands it, written down so a
   run can be judged against it. `session.py` holds the expectations (what

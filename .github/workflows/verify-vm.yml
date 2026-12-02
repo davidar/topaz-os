@@ -137,6 +137,7 @@ jobs:
             tests/.artifacts/serial.log
             tests/.artifacts/journal-user.log
             tests/.artifacts/journal-system.log
+            tests/.artifacts/journal-system-first-sleep.log
             tests/.artifacts/coredumps.log
             tests/.artifacts/session-state.log
             tests/.artifacts/screens/
