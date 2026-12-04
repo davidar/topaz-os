@@ -36,7 +36,7 @@ COPY build_files/install-builder.sh build_files/locked-install.lib.sh build_file
 # toolchain is the exact closure of build_files/niri-build.lock,
 # resolved by `just lock` against this stage's fedora digest, and
 # the stage records the rustc it installed for `topaz check`.
-FROM registry.fedoraproject.org/fedora:45@sha256:f236063d5a7a15e76ff034f2be5fa6f7a8922fcb655093ad972a1f196b14a007 AS niri-build
+FROM registry.fedoraproject.org/fedora:45@sha256:fe6ef4b1c3ea4d14ef8e6c3ea7f37626a77929d2fd763bda45753361509823ef AS niri-build
 ARG NIRI_REPO=https://github.com/davidar/niri.git
 ARG NIRI_REF=bc9985a31b4527132226249dcda664aa1c713101
 RUN --mount=type=bind,from=ctx-niri-build,source=/,target=/ctx \
@@ -63,7 +63,7 @@ RUN git init -q /src && \
 # it against the SHA-256 recorded in the crate, so that download is as
 # pinned as a crate's. The toolchain is the exact closure of
 # build_files/caustics-build.lock.
-FROM registry.fedoraproject.org/fedora:45@sha256:f236063d5a7a15e76ff034f2be5fa6f7a8922fcb655093ad972a1f196b14a007 AS caustics-build
+FROM registry.fedoraproject.org/fedora:45@sha256:fe6ef4b1c3ea4d14ef8e6c3ea7f37626a77929d2fd763bda45753361509823ef AS caustics-build
 ARG CAUSTICS_REPO=https://github.com/davidar/caustics.git
 ARG CAUSTICS_REF=65dea45e50bc9339f13c864333d8329090ed0313
 RUN --mount=type=bind,from=ctx-caustics-build,source=/,target=/ctx \
@@ -88,7 +88,7 @@ RUN git init -q /src && \
         "$(rpm -q --qf '%{VERSION}-%{RELEASE}' rust)" > /out/build-info
 
 # Base: Bluefin DX with NVIDIA open kernel modules
-FROM ghcr.io/ublue-os/bluefin-dx-nvidia-open:latest@sha256:fe26ae5b40ba969a155a963de1d83975a5100aded86396880793472aabdc523e
+FROM ghcr.io/ublue-os/bluefin-dx-nvidia-open:latest@sha256:837e9325457aeacd004b2da2cba59f0b43beedf24fe70ba4ebc80fd8b0b720c2
 
 # The image ships as ordinary content-keyed OCI layers — no rechunking.
 # Each RUN below is one layer, ordered least- to most-frequently changing,
