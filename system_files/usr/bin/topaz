@@ -131,9 +131,11 @@ cmd_check() {
     # (swipe distances, finger counts, thresholds) into config keys, masks
     # background blur by the surface's own alpha, keeps a lock in flight
     # across a skipped frame (a suspend otherwise resumed unlocked),
-    # reports a spawn that fails to exec instead of deadlocking, and adds
-    # the ext-image-copy-capture protocols and a has-sibling window
-    # matcher. The build fails when Fedora's niri moves past the fork's
+    # reports a spawn that fails to exec instead of deadlocking, counts no
+    # idle inhibitor while the session is locked (a video behind the lock
+    # kept the locked screen lit; it blocks sleep through logind instead),
+    # and adds the ext-image-copy-capture
+    # protocols and a has-sibling window matcher. The build fails when Fedora's niri moves past the fork's
     # base (rebase, then move NIRI_REF), and the builder's Fedora release
     # must match the image's or the binary fails to load (glibc): hence
     # the version and library assertions.
@@ -226,6 +228,11 @@ cmd_check() {
     # screen for the warning period before the lock. Input cancels the dim
     # and that lock; a canvas that cannot be asked locks anyway, so a
     # missing warning fails toward a locked screen, never an open one.
+    # The suspend stage is a unit that asks logind and, refused, asks
+    # again: the fork-built niri counts no idle inhibitor behind the lock
+    # (the locked screen blanks on schedule) and holds a block on sleep
+    # for one instead, so a call behind the lock still keeps the machine
+    # awake, and the suspend follows when it ends.
     chk "idle stages from one knob file, with the canvas's dim before the lock" \
         bash -c '! command -v chayang > /dev/null &&
                  ! grep -q chayang /usr/share/topaz-os/niri-session-build &&
@@ -241,7 +248,11 @@ cmd_check() {
                  [[ "$d" == "swayidle -w before-sleep "* ]] &&
                  [[ "$d" == *" timeout 270 caustics-canvasctl dim 1 over 30 --wait || [ \$? -ne 2 ] && loginctl lock-session "* ]] &&
                  [[ "$d" == *" timeout 600 niri msg action power-off-monitors resume niri msg action power-on-monitors "* ]] &&
-                 [[ "$d" == *" timeout 1800 systemctl suspend "* ]] &&
+                 [[ "$d" == *" timeout 1800 systemctl --user start --no-block topaz-idle-suspend.service resume systemctl --user stop --no-block topaz-idle-suspend.service "* ]] &&
+                 grep -q "^ExecStart=/usr/libexec/topaz/idle --suspend$" /usr/lib/systemd/user/topaz-idle-suspend.service &&
+                 grep -q "^PartOf=topaz-idle.service$" /usr/lib/systemd/user/topaz-idle-suspend.service &&
+                 grep -q "systemctl suspend --check-inhibitors=yes" /usr/libexec/topaz/idle &&
+                 grep -aq "An application behind the lock screen inhibits idle" /usr/bin/niri &&
                  n=$(TOPAZ_IDLE_WARN=0 TOPAZ_IDLE_SUSPEND=0 /usr/libexec/topaz/idle --print | tr "\n" " ") &&
                  [[ "$n" == *" timeout 300 loginctl lock-session "* ]] &&
                  [[ "$n" != *dim* && "$n" != *suspend* ]] &&

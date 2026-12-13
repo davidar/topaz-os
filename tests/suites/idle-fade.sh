@@ -76,7 +76,7 @@ t1=$(tssh date +%s)
 check "knob file retunes the stages: dim $warn s before the lock at $lock s" \
     argv_has "timeout $((lock - warn)) caustics-canvasctl dim 1 over $warn --wait ||"
 check_not "blank stage off" argv_has power-off-monitors
-check_not "suspend stage off" argv_has "systemctl suspend"
+check_not "suspend stage off" argv_has "topaz-idle-suspend"
 
 # Cycle one: dim, then cancel it. The dim runs from lock-warn to lock
 # after the nudge; capture halfway in, then cancel. A dim that reached its
