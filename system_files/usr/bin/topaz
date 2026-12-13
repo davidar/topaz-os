@@ -475,6 +475,16 @@ cmd_check() {
                  test -L /etc/systemd/user/default.target.wants/oo7-daemon.service &&
                  grep -q "^enable oo7-daemon.service$" /usr/lib/systemd/user-preset/45-topaz.preset &&
                  grep -qE "^-?session\s+optional\s+pam_oo7\.so\s+auto_start$" /usr/lib/pam.d/greetd'
+    # grub2's user timer sets boot_success in GRUB's environment two
+    # minutes into a session. Nothing reads it here: the image boots from
+    # bootupd's static GRUB configuration, which has no menu hiding or
+    # fallback counting. Where /boot is read-only (bootc's installer
+    # mounts it so) the write fails and every session carries a failed
+    # unit, so the timer is off for every user.
+    chk "the unread boot-success flag is not written: grub's user timer is off" \
+        bash -c 'test ! -e /etc/systemd/user/timers.target.wants/grub-boot-success.timer &&
+                 grep -q "^disable grub-boot-success.timer$" /usr/lib/systemd/user-preset/45-topaz.preset &&
+                 ! grep -rqs boot_success /usr/lib/bootupd/grub2-static/'
     # The keyring keeps what is saved to it. Fedora 45's oo7 is a snapshot
     # cut before 0.7.0, in which setting an existing item (its secret,
     # label or attributes) only changed the daemon's memory: the old

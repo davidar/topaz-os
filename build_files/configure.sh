@@ -235,6 +235,23 @@ fi
 systemctl --global enable oo7-daemon.service
 test -L /etc/systemd/user/default.target.wants/oo7-daemon.service
 
+### No boot-success flag
+# grub2 enables a user timer that, two minutes into a session, sets
+# boot_success in GRUB's environment block for the menu-hiding and
+# fallback-counting snippets of a generated grub.cfg. This image boots
+# from bootupd's static configuration, which reads neither, and where
+# /boot is mounted read-only (as bootc's installer does) the write fails
+# and leaves a failed unit in every session. Turn the timer off for every
+# user. Guards: the base still enabled it, and the static configuration
+# still does not read the flag (if it starts to, this needs another look).
+test -L /etc/systemd/user/timers.target.wants/grub-boot-success.timer
+if grep -rqs 'boot_success' /usr/lib/bootupd/grub2-static/; then
+    echo "bootupd's static GRUB configuration now reads boot_success" >&2
+    exit 1
+fi
+systemctl --global disable grub-boot-success.timer
+test ! -e /etc/systemd/user/timers.target.wants/grub-boot-success.timer
+
 ### Empty /var
 # The package layer already scrubbed its own debris; assert the tmpfiles.d
 # fragment that replaces the one functional /var item (greetd's
