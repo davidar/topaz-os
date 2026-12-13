@@ -8,7 +8,9 @@
 # both images are disabled in renovate.json5 and owned here instead: this
 # workflow resolves the current digests, replays the package transactions
 # against them, and opens one pull request carrying every change —
-# always self-consistent, CI-green on arrival.
+# always self-consistent, CI-green on arrival. One refresh is open at a
+# time: a new one closes those left open from earlier weeks, and none is
+# opened when the open one already carries the same inputs.
 #
 # Scheduled a day ahead of build.yml's Saturday reproducibility rebuild.
 #
@@ -78,6 +80,22 @@ jobs:
             echo "Digests and lockfiles unchanged; nothing to do."
             exit 0
           fi
+          # Refreshes still open from earlier weeks, oldest first. Every
+          # refresh is resolved from main, so a newer one carries all an
+          # older one did.
+          open=$(gh pr list --state open --base main --limit 100 \
+              --json number,headRefName,isCrossRepository \
+              --jq 'map(select((.isCrossRepository | not) and (.headRefName | startswith("refresh-inputs-"))))
+                    | sort_by(.number) | .[] | "\(.number) \(.headRefName)"')
+          # The newest of them may already propose exactly this.
+          if [ -n "$open" ]; then
+            read -r number head <<< "$(tail -n 1 <<< "$open")"
+            git fetch --quiet --depth 1 origin "$head"
+            if git diff --quiet FETCH_HEAD -- Containerfile 'build_files/*.lock'; then
+              echo "Pull request #${number} already carries these inputs; nothing to do."
+              exit 0
+            fi
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="refresh-inputs-$(date -u +%Y%m%d)"
@@ -97,8 +115,16 @@ jobs:
             echo "build for this branch is dispatched by the workflow that"
             echo "opened this PR."
           } > /tmp/pr-body.md
-          gh pr create \
+          url=$(gh pr create \
             --title "Refresh image inputs ($(date -u +%Y-%m-%d))" \
             --body-file /tmp/pr-body.md \
-            --base main --head "$branch"
+            --base main --head "$branch")
+          echo "$url"
           gh workflow run build.yml --ref "$branch"
+          # The new pull request replaces the earlier ones: close them
+          # and remove their branches, so one refresh is open at a time.
+          while read -r number head; do
+            [ -n "$number" ] || continue
+            gh pr close "$number" --delete-branch \
+              --comment "Superseded by ${url}, which is resolved from the current main."
+          done <<< "$open"
