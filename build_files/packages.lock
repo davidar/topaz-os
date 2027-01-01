@@ -15,7 +15,7 @@
 +cosmic-term-0:1.12.0-2.fc45.x86_64 cosmic-term-1.12.0-2.fc45.src.rpm
 +fcft-0:3.3.3-3.fc45.x86_64 fcft-3.3.3-3.fc45.src.rpm
 +fd-find-0:10.5.2-1.fc45.x86_64 rust-fd-find-10.5.2-1.fc45.src.rpm
-+fuzzel-0:1.15.0-1.fc45.x86_64 fuzzel-1.15.0-1.fc45.src.rpm
++fuzzel-0:1.15.1-1.fc45.x86_64 fuzzel-1.15.1-1.fc45.src.rpm
 +gdu-0:5.32.0-4.fc45.x86_64 gdu-5.32.0-4.fc45.src.rpm
 +gnome-icon-theme-0:3.12.0-28.fc45.noarch gnome-icon-theme-3.12.0-28.fc45.src.rpm
 +greetd-0:0.10.3-12.fc45.x86_64 greetd-0.10.3-12.fc45.src.rpm
